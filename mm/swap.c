@@ -1030,8 +1030,6 @@ EXPORT_SYMBOL(pagevec_lookup_range_nr_tag);
  */
 void __init swap_setup(void)
 {
-	unsigned long megs = totalram_pages >> (20 - PAGE_SHIFT);
-
 	/* Use a smaller cluster for small-memory machines */
 	/* ZRAM is in-RAM with zero seek latency; avoid 8-page swap-in amplification */
 	page_cluster = 0;
