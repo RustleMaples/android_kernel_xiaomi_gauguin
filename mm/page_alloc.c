@@ -334,7 +334,7 @@ int watermark_boost_factor __read_mostly;
 #else
 int watermark_boost_factor __read_mostly = 15000;
 #endif
-int watermark_scale_factor = 10;
+int watermark_scale_factor = 50;
 
 /*
  * Extra memory for the system to try freeing. Used to temporarily
@@ -8035,8 +8035,11 @@ int watermark_scale_factor_sysctl_handler(struct ctl_table *table, int write,
 	if (rc)
 		return rc;
 
-	if (write)
+	if (write) {
+		if (watermark_scale_factor < 50)
+			watermark_scale_factor = 50;
 		setup_per_zone_wmarks();
+	}
 
 	return 0;
 }

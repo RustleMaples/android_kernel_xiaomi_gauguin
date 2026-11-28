@@ -1677,6 +1677,21 @@ static struct ctl_table kern_table[] = {
 	{ }
 };
 
+static int swappiness_sysctl_handler(struct ctl_table *table, int write,
+		void __user *buffer, size_t *length, loff_t *ppos)
+{
+	int rc;
+
+	rc = proc_dointvec_minmax(table, write, buffer, length, ppos);
+	if (rc)
+		return rc;
+
+	if (write && vm_swappiness > 65)
+		vm_swappiness = 65;
+
+	return 0;
+}
+
 static struct ctl_table vm_table[] = {
 	{
 		.procname	= "overcommit_memory",
@@ -1801,7 +1816,7 @@ static struct ctl_table vm_table[] = {
 		.data		= &vm_swappiness,
 		.maxlen		= sizeof(vm_swappiness),
 		.mode		= 0644,
-		.proc_handler	= proc_dointvec_minmax,
+		.proc_handler	= swappiness_sysctl_handler,
 		.extra1		= &zero,
 		.extra2		= &one_hundred,
 	},
