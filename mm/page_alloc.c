@@ -8036,8 +8036,6 @@ int watermark_scale_factor_sysctl_handler(struct ctl_table *table, int write,
 		return rc;
 
 	if (write) {
-		if (watermark_scale_factor < 50)
-			watermark_scale_factor = 50;
 		setup_per_zone_wmarks();
 	}
 
