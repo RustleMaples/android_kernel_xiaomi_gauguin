@@ -15,6 +15,7 @@
 #include <linux/file.h>
 #include <linux/mm.h>
 #include <linux/pagemap.h>
+#include <linux/topology.h>
 #include <linux/tracepoint-defs.h>
 
 /*
@@ -601,4 +602,30 @@ static inline bool is_migrate_highatomic_page(struct page *page)
 
 void setup_zone_pageset(struct zone *zone);
 extern struct page *alloc_new_node_page(struct page *page, unsigned long node);
+
+/*
+ * Keep background memory reclaim/compaction threads on the little cluster
+ * (core siblings of CPU 0) so ZRAM/zstd work does not wake or saturate big cores.
+ */
+static inline void mm_bind_little_cpus(struct task_struct *tsk,
+				       const struct cpumask *node_mask)
+{
+#ifdef CONFIG_SMP
+	cpumask_var_t little_mask;
+
+	if (cpumask_empty(node_mask))
+		return;
+
+	if (alloc_cpumask_var(&little_mask, GFP_KERNEL)) {
+		cpumask_and(little_mask, node_mask, topology_core_cpumask(0));
+		if (!cpumask_empty(little_mask))
+			set_cpus_allowed_ptr(tsk, little_mask);
+		else
+			set_cpus_allowed_ptr(tsk, node_mask);
+		free_cpumask_var(little_mask);
+	} else {
+		set_cpus_allowed_ptr(tsk, node_mask);
+	}
+#endif
+}
 #endif	/* __MM_INTERNAL_H */

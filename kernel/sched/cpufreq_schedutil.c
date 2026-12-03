@@ -919,6 +919,8 @@ static ssize_t up_rate_limit_us_store(struct gov_attr_set *attr_set,
 	if (kstrtouint(buf, 10, &rate_limit_us))
 		return -EINVAL;
 
+	/* Prevent userspace daemons/HALs from zeroing out schedutil hysteresis. */
+	rate_limit_us = max(rate_limit_us, 1000U);
 	tunables->up_rate_limit_us = rate_limit_us;
 
 	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {
@@ -939,6 +941,7 @@ static ssize_t down_rate_limit_us_store(struct gov_attr_set *attr_set,
 	if (kstrtouint(buf, 10, &rate_limit_us))
 		return -EINVAL;
 
+	rate_limit_us = max(rate_limit_us, 4000U);
 	tunables->down_rate_limit_us = rate_limit_us;
 
 	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {
@@ -1256,8 +1259,12 @@ static int sugov_init(struct cpufreq_policy *policy)
 		goto stop_kthread;
 	}
 
-	tunables->up_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
-	tunables->down_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
+	tunables->up_rate_limit_us = max_t(unsigned int,
+					   cpufreq_policy_transition_delay_us(policy),
+					   policy->cpu >= 6 ? 2000U : 1000U);
+	tunables->down_rate_limit_us = max_t(unsigned int,
+					     cpufreq_policy_transition_delay_us(policy),
+					     10000U);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
 

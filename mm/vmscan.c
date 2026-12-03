@@ -3947,8 +3947,8 @@ static int kswapd(void *p)
 	};
 	const struct cpumask *cpumask = cpumask_of_node(pgdat->node_id);
 
-	if (!cpumask_empty(cpumask))
-		set_cpus_allowed_ptr(tsk, cpumask);
+	mm_bind_little_cpus(tsk, cpumask);
+	set_user_nice(tsk, 5);
 	current->reclaim_state = &reclaim_state;
 
 	/*
