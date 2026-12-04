@@ -520,4 +520,11 @@ config UNIPHIER_THERMAL
 	  Enable this to plug in UniPhier on-chip PVT thermal driver into the
 	  thermal framework. The driver supports CPU thermal zone temperature
 	  reporting and a couple of trip points.
+
+config MI_THERMAL_INTERFACE
+	bool "Xiaomi thermal_message sysfs compat interface"
+	default n
+	help
+	  Expose /sys/class/thermal/thermal_message/board_sensor_temp and
+	  related sysfs nodes backed by real QTI thermal zones for HyperOS.
 endif

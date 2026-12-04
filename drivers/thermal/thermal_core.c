@@ -943,6 +943,12 @@ static struct class thermal_class = {
 	.dev_release = thermal_release,
 };
 
+struct class *thermal_class_get(void)
+{
+	return &thermal_class;
+}
+EXPORT_SYMBOL(thermal_class_get);
+
 static inline
 void print_bind_err_msg(struct thermal_zone_device *tz,
 			struct thermal_cooling_device *cdev, int ret)

@@ -14,6 +14,7 @@
 #include <linux/input.h>
 #include <linux/time.h>
 #include <linux/sysfs.h>
+#include <linux/kprofiles.h>
 
 #define cpu_boost_attr_rw(_name)		\
 static struct kobj_attribute _name##_attr =	\
@@ -206,12 +207,23 @@ static void do_input_boost_rem(struct work_struct *work)
 static void do_input_boost(struct work_struct *work)
 {
 	unsigned int i, ret;
+	unsigned int boost_ms = input_boost_ms;
 	struct cpu_sync *i_sync_info;
 
 	cancel_delayed_work_sync(&input_boost_rem);
 	if (sched_boost_active) {
 		sched_set_boost(0);
 		sched_boost_active = false;
+	}
+
+	switch (active_mode()) {
+	case 1:
+		return;
+	case 3:
+		boost_ms = input_boost_ms * 2;
+		break;
+	default:
+		break;
 	}
 
 	/* Set the input_boost_min for all CPUs in the system */
@@ -234,7 +246,7 @@ static void do_input_boost(struct work_struct *work)
 	}
 
 	queue_delayed_work(cpu_boost_wq, &input_boost_rem,
-					msecs_to_jiffies(input_boost_ms));
+					msecs_to_jiffies(boost_ms));
 }
 
 static void cpuboost_input_event(struct input_handle *handle,

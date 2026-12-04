@@ -249,4 +249,11 @@ config DEVFREQ_GOV_STATICMAP
 
 source "drivers/devfreq/event/Kconfig"
 
+config ADRENO_IDLER
+	bool "Adreno GPU idle downscaling helper"
+	depends on DEVFREQ_GOV_QCOM_ADRENO_TZ
+	default n
+	help
+	  Help Adreno GPU ramp down to its lowest frequency faster when idle.
+
 endif # PM_DEVFREQ
