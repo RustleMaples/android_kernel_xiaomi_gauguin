@@ -3187,7 +3187,7 @@ int security_get_classes(struct selinux_state *state,
 			 char ***classes, int *nclasses)
 {
 	struct policydb *policydb = &state->ss->policydb;
-	int rc;
+	int rc, i;
 
 	if (!selinux_initialized(state)) {
 		*nclasses = 0;
@@ -3316,7 +3316,7 @@ int security_policycap_supported(struct selinux_state *state,
 				 unsigned int req_cap)
 {
 	struct policydb *policydb = &state->ss->policydb;
-	int rc;
+	int rc, i;
 
 	read_lock(&state->ss->policy_rwlock);
 	rc = ebitmap_get_bit(&policydb->policycaps, req_cap);
@@ -3717,7 +3717,7 @@ int security_netlbl_sid_to_secattr(struct selinux_state *state,
 				   u32 sid, struct netlbl_lsm_secattr *secattr)
 {
 	struct policydb *policydb = &state->ss->policydb;
-	int rc;
+	int rc, i;
 	struct context *ctx;
 
 	if (!selinux_initialized(state))
@@ -3756,7 +3756,7 @@ int security_read_policy(struct selinux_state *state,
 			 void **data, size_t *len)
 {
 	struct policydb *policydb = &state->ss->policydb;
-	int rc;
+	int rc, i;
 	struct policy_file fp;
 
 	if (!selinux_initialized(state))
