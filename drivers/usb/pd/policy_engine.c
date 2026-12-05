@@ -2052,9 +2052,9 @@ static void dr_swap(struct usbpd *pd)
 
 		typec_set_data_role(pd->typec_port, TYPEC_HOST);
 
-		/* ensure host is started before allowing DP */
+		/* Match gauguin-r-oss: avoid blocking on USB_HOST when peer_usb_comm is 0 (Xiaomi PD chargers) */
 		extcon_blocking_sync(pd->extcon, EXTCON_USB_HOST,
-					START_USB_HOST);
+					pd->peer_usb_comm ? START_USB_HOST : STOP_USB_HOST);
 
 		usbpd_send_svdm(pd, USBPD_SID, USBPD_SVDM_DISCOVER_IDENTITY,
 				SVDM_CMD_TYPE_INITIATOR, 0, NULL, 0);
