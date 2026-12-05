@@ -1,0 +1,3 @@
+dontaudit platform_app_36 vendor_dpmtcm_socket sock_file write
+dontaudit platform_app vendor_dpmtcm_socket sock_file write
+dontaudit untrusted_app vendor_dpmtcm_socket sock_file write

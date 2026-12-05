@@ -1,0 +1,31 @@
+#!/system/bin/sh
+# Interactive Kprofiles switcher for BakaSU / KernelSU Manager Action button
+KP_NODE="/sys/module/kprofiles/parameters/kp_mode"
+KP_CONF="/data/adb/gauguin_kp_mode"
+
+if [ ! -e "$KP_NODE" ]; then
+  echo "[ERROR] Kprofiles sysfs not found. Please flash the new kernel first."
+  exit 1
+fi
+
+CUR=$(cat "$KP_NODE" 2>/dev/null | tr -cd '0-9')
+case "$CUR" in
+  1) NEXT=2; LABEL="2 (Balanced)" ;;
+  2) NEXT=3; LABEL="3 (Performance)" ;;
+  *) NEXT=1; LABEL="1 (Battery)" ;;
+esac
+
+echo "$NEXT" > "$KP_NODE"
+echo "$NEXT" > "$KP_CONF"
+
+echo "========================================"
+echo " Gauguin HyperOS4 Kernel Addon v1.1"
+echo "========================================"
+echo " Kprofiles Mode : $LABEL"
+echo " Auto Screen-Off: $(cat /sys/module/kprofiles/parameters/auto_kprofiles 2>/dev/null)"
+echo " Adreno Idler   : $(cat /sys/module/adreno_idler/parameters/adreno_idler_active 2>/dev/null)"
+echo " Board Temp (mC): $(cat /sys/class/thermal/thermal_message/board_sensor_temp 2>/dev/null || echo N/A)"
+echo " ZRAM Algorithm : $(cat /sys/block/zram0/comp_algorithm 2>/dev/null || echo N/A)"
+echo " Watermark Scale: $(cat /proc/sys/vm/watermark_scale_factor 2>/dev/null)"
+echo " Swappiness     : $(cat /proc/sys/vm/swappiness 2>/dev/null)"
+echo "========================================"

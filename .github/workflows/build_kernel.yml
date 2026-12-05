@@ -97,6 +97,8 @@ jobs:
           sed -i 's/device.name3=.*/device.name3=gauguininpro/' anykernel.sh
           sed -i 's/BLOCK=.*/BLOCK=auto;/' anykernel.sh
           sed -i 's/IS_SLOT_DEVICE=.*/IS_SLOT_DEVICE=0;/' anykernel.sh
+          cp -r "$GITHUB_WORKSPACE/anykernel/addon" addon
+          cat "$GITHUB_WORKSPACE/anykernel/addon_install.sh" >> anykernel.sh
           rm -rf .git README.md
           zip -r9 "$GITHUB_WORKSPACE/gauguin-HyperOS4-BakaSU.zip" ./*
 
