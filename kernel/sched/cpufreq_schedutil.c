@@ -16,6 +16,7 @@
 #include <linux/sched/cpufreq.h>
 #include <trace/events/power.h>
 #include <linux/sched/sysctl.h>
+#include <linux/kprofiles.h>
 
 struct sugov_tunables {
 	struct gov_attr_set	attr_set;
@@ -137,6 +138,8 @@ static bool sugov_should_update_freq(struct sugov_policy *sg_policy, u64 time)
 	 */
 
 	delta_ns = time - sg_policy->last_freq_update_time;
+	if (active_mode() == 3)
+		return delta_ns >= (sg_policy->min_rate_limit_ns >> 1);
 	return delta_ns >= sg_policy->min_rate_limit_ns;
 }
 
@@ -162,15 +165,30 @@ static bool sugov_up_down_rate_limit(struct sugov_policy *sg_policy, u64 time,
 				     unsigned int next_freq)
 {
 	s64 delta_ns;
+	s64 up_delay_ns = sg_policy->up_rate_delay_ns;
+	s64 down_delay_ns = sg_policy->down_rate_delay_ns;
+
+	switch (active_mode()) {
+	case 1:
+		up_delay_ns <<= 1;
+		down_delay_ns >>= 1;
+		break;
+	case 3:
+		up_delay_ns >>= 1;
+		down_delay_ns <<= 1;
+		break;
+	default:
+		break;
+	}
 
 	delta_ns = time - sg_policy->last_freq_update_time;
 
 	if (next_freq > sg_policy->next_freq &&
-	    delta_ns < sg_policy->up_rate_delay_ns)
+	    delta_ns < up_delay_ns)
 			return true;
 
 	if (next_freq < sg_policy->next_freq &&
-	    delta_ns < sg_policy->down_rate_delay_ns)
+	    delta_ns < down_delay_ns)
 			return true;
 
 	return false;
