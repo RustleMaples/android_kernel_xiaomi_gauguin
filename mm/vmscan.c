@@ -4126,8 +4126,8 @@ static int kswapd_cpu_online(unsigned int cpu)
 		mask = cpumask_of_node(pgdat->node_id);
 		if (cpumask_any_and(cpu_online_mask, mask) < nr_cpu_ids) {
 			for (hid = 0; hid < nr_threads; hid++) {
-				/* One of our CPUs online: restore mask */
-				set_cpus_allowed_ptr(pgdat->kswapd[hid], mask);
+				/* One of our CPUs online: restore little-core mask */
+				mm_bind_little_cpus(pgdat->kswapd[hid], mask);
 			}
 		}
 	}

@@ -55,6 +55,7 @@
 #include <linux/string.h>
 #include <linux/time.h>
 #include <linux/time64.h>
+#include <linux/topology.h>
 #include <linux/backing-dev.h>
 #include <linux/sort.h>
 #include <linux/oom.h>
@@ -875,6 +876,19 @@ static int update_cpus_allowed(struct cpuset *cs, struct task_struct *p,
 			       const struct cpumask *new_mask)
 {
 	int ret;
+
+#ifdef CONFIG_SMP
+	/*
+	 * Keep kswapd on the little cluster even if userspace places it in
+	 * a big-core or all-core cpuset (e.g. /dev/cpuset/kswapd = 6-7).
+	 */
+	if (unlikely(p->flags & PF_KSWAPD)) {
+		const struct cpumask *little = topology_core_cpumask(0);
+
+		if (cpumask_intersects(cpu_online_mask, little))
+			return set_cpus_allowed_ptr(p, little);
+	}
+#endif
 
 	if (cpumask_subset(&p->cpus_requested, cs->cpus_requested)) {
 		ret = set_cpus_allowed_ptr(p, &p->cpus_requested);
