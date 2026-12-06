@@ -49,12 +49,17 @@ if [ -e /sys/block/zram0/comp_algorithm ]; then
       ;;
   esac
 fi
+if [ -e /sys/block/zram0/mem_limit ]; then
+  echo 1342177280 > /sys/block/zram0/mem_limit 2>/dev/null || true
+fi
 
 # 5. 6GB VM tuning (Linux 5.8 swappiness 0..200 + ZRAM page-cluster=0)
-echo 140 > /proc/sys/vm/swappiness 2>/dev/null || true
+echo 130 > /proc/sys/vm/swappiness 2>/dev/null || true
 echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
 echo 16384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
-echo 24576 > /proc/sys/vm/extra_free_kbytes 2>/dev/null || true
+echo 8192 > /proc/sys/vm/extra_free_kbytes 2>/dev/null || true
+echo 40 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true
+echo 2 > /proc/sys/vm/kswapd_threads 2>/dev/null || true
 
 # 6. Boeffla Wakelock Blocker (clean by default; optional user list at /data/adb/gauguin_wl_block.conf)
 WL_NODE="/sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker"
