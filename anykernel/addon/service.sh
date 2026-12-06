@@ -1,11 +1,11 @@
 #!/system/bin/sh
-# Companion boot tuning for gauguin 4.19.325-bakasu
+# Companion boot tuning for gauguin 4.19.325-bakasu (v1.3)
 
-for i in 1 2 3 4 5 6; do
+for i in $(seq 1 30); do
   [ "$(getprop sys.boot_completed)" = "1" ] && break
-  sleep 5
+  sleep 2
 done
-sleep 5
+sleep 10
 
 # 1. Kprofiles: restore saved mode or default to 2 (Balanced)
 KP_CONF="/data/adb/gauguin_kp_mode"
@@ -19,38 +19,75 @@ if [ -d /sys/module/kprofiles/parameters ]; then
   echo "$KP_MODE" > /sys/module/kprofiles/parameters/kp_mode 2>/dev/null || true
 fi
 
-# 2. Adreno Idler (Adreno 619)
+# 2. Adreno Idler (Adreno 619, balanced for HyperOS 4 background blur)
 if [ -d /sys/module/adreno_idler/parameters ]; then
   echo Y > /sys/module/adreno_idler/parameters/adreno_idler_active 2>/dev/null || true
-  echo 15 > /sys/module/adreno_idler/parameters/adreno_idler_idlewait 2>/dev/null || true
+  echo 25 > /sys/module/adreno_idler/parameters/adreno_idler_idlewait 2>/dev/null || true
+  echo 3500 > /sys/module/adreno_idler/parameters/adreno_idler_idleworkload 2>/dev/null || true
   echo 20 > /sys/module/adreno_idler/parameters/adreno_idler_downdifferential 2>/dev/null || true
 fi
 
-# 3. Schedutil rate limits (A55 little + A77 big)
-echo 500 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
-echo 20000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
-echo 500 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
-echo 10000 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
+# 3. CPUset, Uclamp, Schedutil & Input Boost
+# Fix ROM post_boot lock restricting top-app strictly to big cores 6-7
+echo 0-7 > /dev/cpuset/top-app/cpus 2>/dev/null || true
 
-# 4. ZRAM: switch to zstd (6GB) if not already active on zstd
+# Uclamp per-cgroup tuning (Linux 4.19 expects 0..100 percentage or max)
+echo 10 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null || true
+echo max > /dev/cpuctl/top-app/cpu.uclamp.max 2>/dev/null || true
+echo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 2>/dev/null || true
+
+echo 0 > /dev/cpuctl/foreground/cpu.uclamp.min 2>/dev/null || true
+echo max > /dev/cpuctl/foreground/cpu.uclamp.max 2>/dev/null || true
+echo 1 > /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive 2>/dev/null || true
+
+for grp in display touch rt; do
+  echo 1 > "/dev/cpuctl/$grp/cpu.uclamp.latency_sensitive" 2>/dev/null || true
+done
+
+echo 0 > /dev/cpuctl/background/cpu.uclamp.min 2>/dev/null || true
+echo 50 > /dev/cpuctl/background/cpu.uclamp.max 2>/dev/null || true
+echo 0 > /dev/cpuctl/system-background/cpu.uclamp.min 2>/dev/null || true
+echo 60 > /dev/cpuctl/system-background/cpu.uclamp.max 2>/dev/null || true
+
+# Schedutil (A55 little + A77 big)
+echo 1000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
+echo 15000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
+echo 85 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 2>/dev/null || true
+echo 1000 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
+echo 10000 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
+echo 80 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/hispeed_load 2>/dev/null || true
+
+# Input boost (explicitly set all 8 CPUs so unspecified cores are cleared)
+echo "0:1248000 1:0 2:0 3:0 4:0 5:0 6:1401600 7:0" > /sys/devices/system/cpu/cpu_boost/input_boost_freq 2>/dev/null || true
+echo 80 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null || true
+
+# 4. ZRAM: standalone setup (zstd L1, 6GB disksize, 1280MiB physical mem_limit)
+ZRAM_SIZE=6442450944
+ZRAM_LIMIT=1342177280
 if [ -e /sys/block/zram0/comp_algorithm ]; then
   CUR_ALG=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null)
-  case "$CUR_ALG" in
-    *"[zstd]"*)
-      ;;
-    *"zstd"*)
-      if swapoff /dev/block/zram0 2>/dev/null; then
-        echo 1 > /sys/block/zram0/reset 2>/dev/null || true
-        echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
-        echo 6442450944 > /sys/block/zram0/disksize 2>/dev/null || true
-        mkswap /dev/block/zram0 >/dev/null 2>&1 || true
-        swapon /dev/block/zram0 2>/dev/null || true
-      fi
-      ;;
-  esac
+  CUR_SIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
+  NEED_SETUP=0
+  grep -q "^/dev/block/zram0 " /proc/swaps 2>/dev/null || NEED_SETUP=1
+  case "$CUR_ALG" in *"[zstd]"*) ;; *) NEED_SETUP=1 ;; esac
+  [ "$CUR_SIZE" = "$ZRAM_SIZE" ] || NEED_SETUP=1
+
+  if [ "$NEED_SETUP" -eq 1 ]; then
+    DO_SETUP=1
+    if grep -q "^/dev/block/zram0 " /proc/swaps 2>/dev/null; then
+      swapoff /dev/block/zram0 2>/dev/null || DO_SETUP=0
+    fi
+    if [ "$DO_SETUP" -eq 1 ]; then
+      echo 1 > /sys/block/zram0/reset 2>/dev/null || true
+      echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+      echo "$ZRAM_SIZE" > /sys/block/zram0/disksize 2>/dev/null || true
+      mkswap /dev/block/zram0 >/dev/null 2>&1 || true
+      swapon -p 32758 /dev/block/zram0 2>/dev/null || swapon /dev/block/zram0 2>/dev/null || true
+    fi
+  fi
 fi
 if [ -e /sys/block/zram0/mem_limit ]; then
-  echo 1342177280 > /sys/block/zram0/mem_limit 2>/dev/null || true
+  echo "$ZRAM_LIMIT" > /sys/block/zram0/mem_limit 2>/dev/null || true
 fi
 
 # 5. 6GB VM tuning (Linux 5.8 swappiness 0..200 + ZRAM page-cluster=0)
@@ -59,9 +96,18 @@ echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
 echo 16384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
 echo 8192 > /proc/sys/vm/extra_free_kbytes 2>/dev/null || true
 echo 40 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true
+echo 100 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
 echo 2 > /proc/sys/vm/kswapd_threads 2>/dev/null || true
 
-# 6. Boeffla Wakelock Blocker (clean by default; optional user list at /data/adb/gauguin_wl_block.conf)
+# 6. Storage I/O: curb 512KB dm-* read-ahead cache thrashing & stats overhead
+for b in /sys/block/sda /sys/block/sde /sys/block/dm-*; do
+  [ -d "$b/queue" ] || continue
+  echo 128 > "$b/queue/read_ahead_kb" 2>/dev/null || true
+  echo 0 > "$b/queue/iostats" 2>/dev/null || true
+  echo 0 > "$b/queue/add_random" 2>/dev/null || true
+done
+
+# 7. Boeffla Wakelock Blocker (clean by default; optional user list at /data/adb/gauguin_wl_block.conf)
 WL_NODE="/sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker"
 WL_CONF="/data/adb/gauguin_wl_block.conf"
 if [ -w "$WL_NODE" ]; then

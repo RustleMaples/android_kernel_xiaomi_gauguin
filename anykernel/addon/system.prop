@@ -1,0 +1,3 @@
+# Trim HyperOS 4 100MB ART odex/vdex pre-faulting to prevent 6GB RAM page-cache thrashing
+dalvik.vm.madvise.odexfile.size=8388608
+dalvik.vm.madvise.vdexfile.size=8388608

@@ -1,6 +1,6 @@
 id=gauguin_hyperos4_kernel_addon
 name=Gauguin HyperOS4 Kernel Addon
-version=v1.2
-versionCode=120
+version=v1.3
+versionCode=130
 author=RustleMaples
-description=Companion module for gauguin 4.19.325 BakaSU kernel: Kprofiles, Adreno Idler, ZRAM zstd 6GB (1280MB mem_limit) + swappiness=130, 2x kswapd, schedutil/VM tuning, TcmReceiver AVC silence & interactive Action switcher.
+description=Companion module for gauguin 4.19.325 BakaSU kernel (v1.3): kernel GPU UV (no 850MHz), top-app cpuset=0-7, uclamp & input_boost, ZRAM zstd L1 6GB (1280MB mem_limit), I/O ra=128, ART madvise=8MB, AVC silence & Kprofiles switcher.

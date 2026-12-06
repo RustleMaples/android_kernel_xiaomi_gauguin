@@ -1,3 +1,9 @@
 dontaudit platform_app_36 vendor_dpmtcm_socket sock_file write
 dontaudit platform_app vendor_dpmtcm_socket sock_file write
 dontaudit untrusted_app vendor_dpmtcm_socket sock_file write
+dontaudit untrusted_app_34 vendor_display_prop file read
+dontaudit untrusted_app_34 vendor_audio_prop file read
+dontaudit untrusted_app_34 qemu_hw_prop file read
+dontaudit system_server vendor_sysfs_devfreq file read
+dontaudit system_app vendor_sysfs_kgsl_gpuclk file read
+dontaudit system_app vendor_sysfs_kgsl file read
