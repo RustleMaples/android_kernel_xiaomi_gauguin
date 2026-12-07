@@ -518,26 +518,26 @@ static const struct kernel_param_ops ops_metis_store = {
 
 #define METIS_STORE_PARAM(_name, _init) \
 	static struct metis_str_param store_##_name = { .val = _init }; \
-	module_param_cb(_name, &ops_metis_store, &store_##_name, 0666)
+	module_param_cb(_name, &ops_metis_store, &store_##_name, 0664)
 
 /* Functional HyperOS 4 Metis parameters */
 module_param_cb(version, &ops_metis_version, metis_version_str, 0444);
 module_param_cb(metis_stats, &ops_metis_stats, NULL, 0444);
-module_param_cb(common_persist_vip_task, &ops_metis_persist_vip, NULL, 0666);
-module_param_cb(mi_viptask, &ops_metis_viptask, NULL, 0666);
-module_param_cb(metis_viptask, &ops_metis_viptask, NULL, 0666);
-module_param_cb(add_mi_viptask_sched_priority, &ops_metis_add_prio, NULL, 0666);
-module_param_cb(del_mi_viptask_sched_priority, &ops_metis_del_prio, NULL, 0666);
-module_param_cb(add_mi_viptask_enqueue_boost, &ops_metis_add_enq, NULL, 0666);
-module_param_cb(del_mi_viptask_enqueue_boost, &ops_metis_del_enq, NULL, 0666);
-module_param_cb(add_mi_viptask_sched_lit_core, &ops_metis_add_lit, NULL, 0666);
-module_param_cb(del_mi_viptask_sched_lit_core, &ops_metis_del_lit, NULL, 0666);
-module_param_cb(boost_task, &ops_metis_boost_task, NULL, 0666);
-module_param_cb(cold_start_app_tgid, &ops_metis_cold_start, NULL, 0666);
-module_param_cb(metis_wakeup_task, &ops_metis_wakeup_task, NULL, 0666);
-module_param_cb(trace_motion_event, &ops_metis_motion_event, NULL, 0666);
-module_param_cb(mi_boost_duration, &ops_metis_boost_duration, NULL, 0666);
-module_param_cb(vip_link_enable, &ops_metis_vip_link, NULL, 0666);
+module_param_cb(common_persist_vip_task, &ops_metis_persist_vip, NULL, 0664);
+module_param_cb(mi_viptask, &ops_metis_viptask, NULL, 0664);
+module_param_cb(metis_viptask, &ops_metis_viptask, NULL, 0664);
+module_param_cb(add_mi_viptask_sched_priority, &ops_metis_add_prio, NULL, 0664);
+module_param_cb(del_mi_viptask_sched_priority, &ops_metis_del_prio, NULL, 0664);
+module_param_cb(add_mi_viptask_enqueue_boost, &ops_metis_add_enq, NULL, 0664);
+module_param_cb(del_mi_viptask_enqueue_boost, &ops_metis_del_enq, NULL, 0664);
+module_param_cb(add_mi_viptask_sched_lit_core, &ops_metis_add_lit, NULL, 0664);
+module_param_cb(del_mi_viptask_sched_lit_core, &ops_metis_del_lit, NULL, 0664);
+module_param_cb(boost_task, &ops_metis_boost_task, NULL, 0664);
+module_param_cb(cold_start_app_tgid, &ops_metis_cold_start, NULL, 0664);
+module_param_cb(metis_wakeup_task, &ops_metis_wakeup_task, NULL, 0664);
+module_param_cb(trace_motion_event, &ops_metis_motion_event, NULL, 0664);
+module_param_cb(mi_boost_duration, &ops_metis_boost_duration, NULL, 0664);
+module_param_cb(vip_link_enable, &ops_metis_vip_link, NULL, 0664);
 
 /* Stored compatibility HyperOS 4 parameters */
 METIS_STORE_PARAM(sserver_tgid, "0");
