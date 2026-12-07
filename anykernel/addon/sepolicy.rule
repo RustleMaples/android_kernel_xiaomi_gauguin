@@ -7,3 +7,4 @@ dontaudit untrusted_app_34 qemu_hw_prop file read
 dontaudit system_server vendor_sysfs_devfreq file read
 dontaudit system_app vendor_sysfs_kgsl_gpuclk file read
 dontaudit system_app vendor_sysfs_kgsl file read
+dontaudit platform_app_36 migt_file dir search

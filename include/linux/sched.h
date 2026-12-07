@@ -880,6 +880,10 @@ struct task_struct {
 	int				boost;
 	u64				boost_period;
 	u64				boost_expires;
+#ifdef CONFIG_MI_METIS
+	unsigned long			metis_vip_flags;
+	u64				metis_boost_expire;
+#endif
 #ifdef CONFIG_SCHED_WALT
 	struct ravg ravg;
 	/*

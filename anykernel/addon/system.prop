@@ -1,3 +1,6 @@
 # Trim HyperOS 4 100MB ART odex/vdex pre-faulting to prevent 6GB RAM page-cache thrashing
 dalvik.vm.madvise.odexfile.size=8388608
 dalvik.vm.madvise.vdexfile.size=8388608
+
+# Skip HyperOS 4 AIDL loc_sys_service (gauguin vendor uses HIDL gnss@2.1; avoids 1Hz servicemanager/init spin)
+ro.gps.loc_sys_service.skip=1

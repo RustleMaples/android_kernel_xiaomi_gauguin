@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Companion boot tuning for gauguin 4.19.325-bakasu (v1.3)
+# Companion boot tuning for gauguin 4.19.325-bakasu (v1.5)
 
 for i in $(seq 1 30); do
   [ "$(getprop sys.boot_completed)" = "1" ] && break
@@ -28,8 +28,9 @@ if [ -d /sys/module/adreno_idler/parameters ]; then
 fi
 
 # 3. CPUset, Uclamp, Schedutil & Input Boost
-# Fix ROM post_boot lock restricting top-app strictly to big cores 6-7
+# Fix ROM post_boot lock restricting top-app strictly to big cores 6-7 & move kswapd off big cores
 echo 0-7 > /dev/cpuset/top-app/cpus 2>/dev/null || true
+echo 0-5 > /dev/cpuset/kswapd/cpus 2>/dev/null || true
 
 # Uclamp per-cgroup tuning (Linux 4.19 expects 0..100 percentage or max)
 echo 10 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null || true
@@ -40,7 +41,13 @@ echo 0 > /dev/cpuctl/foreground/cpu.uclamp.min 2>/dev/null || true
 echo max > /dev/cpuctl/foreground/cpu.uclamp.max 2>/dev/null || true
 echo 1 > /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive 2>/dev/null || true
 
-for grp in display touch rt; do
+for grp in display touch; do
+  echo 15 > "/dev/cpuctl/$grp/cpu.uclamp.min" 2>/dev/null || true
+  echo max > "/dev/cpuctl/$grp/cpu.uclamp.max" 2>/dev/null || true
+  echo 1 > "/dev/cpuctl/$grp/cpu.uclamp.latency_sensitive" 2>/dev/null || true
+done
+
+for grp in foreground_window rt; do
   echo 1 > "/dev/cpuctl/$grp/cpu.uclamp.latency_sensitive" 2>/dev/null || true
 done
 
@@ -61,15 +68,15 @@ echo 80 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/hispeed_load 2>/dev/nul
 echo "0:1248000 1:0 2:0 3:0 4:0 5:0 6:1401600 7:0" > /sys/devices/system/cpu/cpu_boost/input_boost_freq 2>/dev/null || true
 echo 80 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null || true
 
-# 4. ZRAM: standalone setup (zstd L1, 6GB disksize, 1280MiB physical mem_limit)
+# 4. ZRAM: standalone setup (lz4, 6GB disksize, 1536MiB physical mem_limit)
 ZRAM_SIZE=6442450944
-ZRAM_LIMIT=1342177280
+ZRAM_LIMIT=1610612736
 if [ -e /sys/block/zram0/comp_algorithm ]; then
   CUR_ALG=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null)
   CUR_SIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
   NEED_SETUP=0
   grep -q "^/dev/block/zram0 " /proc/swaps 2>/dev/null || NEED_SETUP=1
-  case "$CUR_ALG" in *"[zstd]"*) ;; *) NEED_SETUP=1 ;; esac
+  case "$CUR_ALG" in *"[lz4]"*) ;; *) NEED_SETUP=1 ;; esac
   [ "$CUR_SIZE" = "$ZRAM_SIZE" ] || NEED_SETUP=1
 
   if [ "$NEED_SETUP" -eq 1 ]; then
@@ -79,7 +86,7 @@ if [ -e /sys/block/zram0/comp_algorithm ]; then
     fi
     if [ "$DO_SETUP" -eq 1 ]; then
       echo 1 > /sys/block/zram0/reset 2>/dev/null || true
-      echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+      echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
       echo "$ZRAM_SIZE" > /sys/block/zram0/disksize 2>/dev/null || true
       mkswap /dev/block/zram0 >/dev/null 2>&1 || true
       swapon -p 32758 /dev/block/zram0 2>/dev/null || swapon /dev/block/zram0 2>/dev/null || true
@@ -91,7 +98,7 @@ if [ -e /sys/block/zram0/mem_limit ]; then
 fi
 
 # 5. 6GB VM tuning (Linux 5.8 swappiness 0..200 + ZRAM page-cluster=0)
-echo 130 > /proc/sys/vm/swappiness 2>/dev/null || true
+echo 80 > /proc/sys/vm/swappiness 2>/dev/null || true
 echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
 echo 16384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
 echo 8192 > /proc/sys/vm/extra_free_kbytes 2>/dev/null || true
@@ -117,3 +124,6 @@ if [ -w "$WL_NODE" ]; then
     echo -n "" > "$WL_NODE" 2>/dev/null || true
   fi
 fi
+
+# 8. Stop broken HyperOS 4 AIDL loc_sys_service if started before system.prop took effect
+stop loc_sys_service 2>/dev/null || true

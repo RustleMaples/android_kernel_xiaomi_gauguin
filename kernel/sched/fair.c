@@ -25,6 +25,7 @@
 #include <trace/events/sched.h>
 
 #include "walt.h"
+#include <linux/mi_metis.h>
 
 #ifdef CONFIG_SMP
 static inline bool task_fits_max(struct task_struct *p, int cpu);
@@ -3201,6 +3202,12 @@ static inline int per_task_boost(struct task_struct *p)
 			p->boost = 0;
 		}
 	}
+#ifdef CONFIG_MI_METIS
+	if (!p->boost && unlikely(mi_metis_task_level(p) >= 2)) {
+		atomic64_inc(&metis_stat_big_place);
+		return TASK_BOOST_ON_MAX;
+	}
+#endif
 	return p->boost;
 }
 
@@ -8232,6 +8239,15 @@ static void check_preempt_wakeup(struct rq *rq, struct task_struct *p, int wake_
 	 */
 	if (unlikely(p->policy != SCHED_NORMAL) || !sched_feat(WAKEUP_PREEMPTION))
 		return;
+
+#ifdef CONFIG_MI_METIS
+	if (unlikely(mi_metis_task_level(p) > mi_metis_task_level(curr))) {
+		if (!next_buddy_marked)
+			set_next_buddy(pse);
+		atomic64_inc(&metis_stat_preempt_hit);
+		goto preempt;
+	}
+#endif
 
 	find_matching_se(&se, &pse);
 	update_curr(cfs_rq_of(se));

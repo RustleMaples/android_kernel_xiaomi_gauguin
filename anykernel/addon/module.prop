@@ -1,6 +1,6 @@
 id=gauguin_hyperos4_kernel_addon
 name=Gauguin HyperOS4 Kernel Addon
-version=v1.3
-versionCode=130
+version=v1.5
+versionCode=150
 author=RustleMaples
-description=Companion module for gauguin 4.19.325 BakaSU kernel (v1.3): kernel GPU UV (no 850MHz), top-app cpuset=0-7, uclamp & input_boost, ZRAM zstd L1 6GB (1280MB mem_limit), I/O ra=128, ART madvise=8MB, AVC silence & Kprofiles switcher.
+description=Companion module for HyperOS-BakaSU v2.0 (v1.5): real mi_metis 4.0 VIP/Binder engine, cgroup v2 Millet freezer fix, 20-bucket uclamp, lz4 ZRAM 6GB (1536MB mem_limit) + swappiness=80, kswapd->0-5 & display/touch uclamp=15, skip loc_sys_service, I/O ra=128, ART madvise=8MB, AVC silence & Kprofiles switcher.

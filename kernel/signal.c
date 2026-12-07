@@ -4284,6 +4284,8 @@ static int signals_sendmsg(struct task_struct *tsk,
 		&& (data->mod.k_priv.sig.killed_pid != *(int *)sk->mod[SIG_TYPE].priv)) {
 		*(int *)sk->mod[SIG_TYPE].priv = data->mod.k_priv.sig.killed_pid;
 		ret = millet_sendto_user(tsk, data, sk);
+		if (ret == RET_OK)
+			ret = 1;
 	}
 
 	return ret;

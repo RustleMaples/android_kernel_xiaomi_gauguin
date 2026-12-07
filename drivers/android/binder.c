@@ -75,6 +75,7 @@
 #ifdef CONFIG_MILLET
 #include <linux/millet.h>
 #endif
+#include <linux/mi_metis.h>
 
 #include <uapi/linux/android/binder.h>
 #include <uapi/linux/android/binderfs.h>
@@ -1249,6 +1250,9 @@ static void binder_set_priority(struct task_struct *task,
 static void binder_restore_priority(struct task_struct *task,
 				    struct binder_priority desired)
 {
+#ifdef CONFIG_MI_METIS
+	mi_metis_clear_binder_vip(task);
+#endif
 	binder_do_set_priority(task, desired, /* verify = */ false);
 }
 
@@ -1285,6 +1289,11 @@ static void binder_transaction_priority(struct task_struct *task,
 	}
 
 	binder_set_priority(task, desired_prio);
+#ifdef CONFIG_MI_METIS
+	if (!(t->flags & TF_ONE_WAY) && t->from && t->from->task &&
+	    mi_metis_vip_link_on() && mi_metis_task_level(t->from->task) > 0)
+		mi_metis_set_binder_vip(task);
+#endif
 }
 
 static struct binder_node *binder_get_node_ilocked(struct binder_proc *proc,
@@ -3180,7 +3189,7 @@ static void binder_transaction(struct binder_proc *proc,
 #ifdef CONFIG_MILLET
 		if (target_proc
 			&& target_proc->tsk
-			&& (task_uid(target_proc->tsk).val <= frozen_uid_min)) {
+			&& unlikely(frozen_task_group(target_proc->tsk))) {
 			struct millet_data data;
 
 			memset(&data, 0, sizeof(struct millet_data));
@@ -3249,7 +3258,8 @@ static void binder_transaction(struct binder_proc *proc,
 		if (target_proc
 			&& target_proc->tsk
 			&& (task_uid(target_proc->tsk).val > 10000)
-			&& (proc->pid != target_proc->pid)) {
+			&& (proc->pid != target_proc->pid)
+			&& unlikely(frozen_task_group(target_proc->tsk))) {
 			struct millet_data data;
 
 			memset(&data, 0, sizeof(struct millet_data));
@@ -4365,7 +4375,7 @@ static int binder_wait_for_work(struct binder_thread *thread,
 		if (target_proc
 			&& (!(t->flags & TF_ONE_WAY))
 			&& target_proc->tsk
-			&& (task_uid(target_proc->tsk).val <= frozen_uid_min)
+			&& unlikely(frozen_task_group(target_proc->tsk))
 			&& (proc->pid != target_proc->pid)) {
 			struct millet_data data;
 
@@ -5817,8 +5827,11 @@ static int binder_sendmsg(struct task_struct *tsk,
 	data->mod.k_priv.binder.trans.dst_pid = task_pid_nr(dst_task);
 	data->uid = task_uid(dst_task).val;
 
-	if (frozen_task_group(tsk))
+	if (frozen_task_group(tsk)) {
 		ret = millet_sendto_user(tsk, data, sk);
+		if (ret == RET_OK)
+			ret = 1;
+	}
 
 	return ret;
 }
@@ -5842,6 +5855,8 @@ static int binder_st_sendmsg(struct task_struct *tsk,
 	data->msg_type = MSG_TO_USER;
 	data->owner = BINDER_ST_TYPE;
 	ret = millet_sendto_user(tsk, data, sk);
+	if (ret == RET_OK)
+		ret = 1;
 
 	return ret;
 }

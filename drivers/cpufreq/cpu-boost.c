@@ -15,6 +15,7 @@
 #include <linux/time.h>
 #include <linux/sysfs.h>
 #include <linux/kprofiles.h>
+#include <linux/atomic.h>
 
 #define cpu_boost_attr_rw(_name)		\
 static struct kobj_attribute _name##_attr =	\
@@ -54,6 +55,8 @@ static unsigned int input_boost_ms = 40;
 show_one(input_boost_ms);
 store_one(input_boost_ms);
 cpu_boost_attr_rw(input_boost_ms);
+
+static atomic_t kick_boost_ms = ATOMIC_INIT(0);
 
 static unsigned int sched_boost_on_input;
 show_one(sched_boost_on_input);
@@ -207,7 +210,8 @@ static void do_input_boost_rem(struct work_struct *work)
 static void do_input_boost(struct work_struct *work)
 {
 	unsigned int i, ret;
-	unsigned int boost_ms = input_boost_ms;
+	unsigned int override_ms = atomic_xchg(&kick_boost_ms, 0);
+	unsigned int boost_ms = override_ms ? override_ms : input_boost_ms;
 	struct cpu_sync *i_sync_info;
 
 	cancel_delayed_work_sync(&input_boost_rem);
@@ -267,6 +271,28 @@ static void cpuboost_input_event(struct input_handle *handle,
 	queue_work(cpu_boost_wq, &input_boost_work);
 	last_input_time = ktime_to_us(ktime_get());
 }
+
+void cpu_boost_kick(unsigned int duration_ms)
+{
+	u64 now;
+
+	if (!input_boost_enabled || !cpu_boost_wq)
+		return;
+
+	now = ktime_to_us(ktime_get());
+	if (now - last_input_time < (120 * USEC_PER_MSEC))
+		return;
+
+	if (work_pending(&input_boost_work))
+		return;
+
+	if (duration_ms > 0)
+		atomic_set(&kick_boost_ms, clamp(duration_ms, 20U, 300U));
+
+	queue_work(cpu_boost_wq, &input_boost_work);
+	last_input_time = now;
+}
+EXPORT_SYMBOL_GPL(cpu_boost_kick);
 
 static int cpuboost_input_connect(struct input_handler *handler,
 		struct input_dev *dev, const struct input_device_id *id)

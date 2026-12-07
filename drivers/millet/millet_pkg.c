@@ -58,6 +58,8 @@ static int pkg_sendmsg(struct task_struct *tsk,
 	data->owner = PKG_TYPE;
 	data->uid = data->mod.k_priv.pkg.pkg_owner;
 	ret = millet_sendto_user(tsk, data, sk);
+	if (ret == RET_OK)
+		ret = 1;
 
 	return ret;
 }

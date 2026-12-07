@@ -24,6 +24,7 @@
 
 #include "pelt.h"
 #include "walt.h"
+#include <linux/mi_metis.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/sched.h>
@@ -896,6 +897,20 @@ uclamp_eff_get(struct task_struct *p, enum uclamp_id clamp_id)
 	struct uclamp_se uc_req = uclamp_tg_restrict(p, clamp_id);
 	struct uclamp_se uc_max = uclamp_default[clamp_id];
 
+#ifdef CONFIG_MI_METIS
+	if (clamp_id == UCLAMP_MIN) {
+		int vip_lvl = mi_metis_task_level(p);
+
+		if (unlikely(vip_lvl > 0)) {
+			unsigned int vip_min = (vip_lvl >= 2) ?
+				METIS_BIG_UCLAMP_MIN : METIS_VIP_UCLAMP_MIN;
+
+			if (vip_min > uc_req.value)
+				uclamp_se_set(&uc_req, vip_min, false);
+		}
+	}
+#endif
+
 	/* System default restrictions always apply */
 	if (unlikely(uc_req.value > uc_max.value))
 		return uc_max;
@@ -1299,6 +1314,10 @@ bool uclamp_boosted(struct task_struct *p)
 
 bool uclamp_latency_sensitive(struct task_struct *p)
 {
+#ifdef CONFIG_MI_METIS
+	if (unlikely(mi_metis_task_level(p) > 0))
+		return true;
+#endif
 #ifdef CONFIG_UCLAMP_TASK_GROUP
 	struct cgroup_subsys_state *css = task_css(p, cpu_cgrp_id);
 	struct task_group *tg;
@@ -2955,6 +2974,10 @@ static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
 	p->boost			= 0;
 	p->boost_expires		= 0;
 	p->boost_period			= 0;
+#ifdef CONFIG_MI_METIS
+	p->metis_vip_flags		= 0;
+	p->metis_boost_expire		= 0;
+#endif
 #ifdef CONFIG_SCHED_WALT
 	p->low_latency			= 0;
 #endif
