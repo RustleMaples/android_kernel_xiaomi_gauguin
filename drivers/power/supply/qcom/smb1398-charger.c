@@ -1699,6 +1699,7 @@ static void smb1398_status_change_work(struct work_struct *work)
 	struct smb1398_chip *chip = container_of(work,
 			struct smb1398_chip, status_change_work);
 	union power_supply_propval pval = {0};
+	const char *fv_client;
 	int rc;
 
 	if (!is_psy_voter_available(chip))
@@ -1824,7 +1825,11 @@ static void smb1398_status_change_work(struct work_struct *work)
 	}
 
 	if (pval.intval == POWER_SUPPLY_CHARGE_TYPE_TAPER) {
-		if (!chip->taper_work_running) {
+		fv_client = get_effective_client(chip->fv_votable);
+		if (fv_client && !strcmp(fv_client, "SIX_PIN_VFLOAT_VOTER")) {
+			dev_dbg(chip->dev,
+				"Skip taper_work under SIX_PIN_VFLOAT_VOTER\n");
+		} else if (!chip->taper_work_running) {
 			chip->taper_work_running = true;
 			vote(chip->awake_votable, TAPER_VOTER, true, 0);
 			queue_work(system_long_wq, &chip->taper_work);
@@ -1866,6 +1871,7 @@ static void smb1398_taper_work(struct work_struct *work)
 	struct smb1398_chip *chip = container_of(work,
 			struct smb1398_chip, taper_work);
 	union power_supply_propval pval = {0};
+	const char *fv_client;
 	int rc, fcc_ua, fv_uv, stepper_ua, main_fcc_ua = 0, min_ilim_ua;
 	bool slave_en;
 
@@ -1882,8 +1888,9 @@ static void smb1398_taper_work(struct work_struct *work)
 
 	chip->taper_entry_fv = get_effective_result(chip->fv_votable);
 
-	if ((strcmp(get_effective_client(chip->fv_votable), "SIX_PIN_VFLOAT_VOTER") == 0)) {
-		dev_err(chip->dev, "get CHARGE_FV=%d uv\n", chip->taper_entry_fv);
+	fv_client = get_effective_client(chip->fv_votable);
+	if (fv_client && !strcmp(fv_client, "SIX_PIN_VFLOAT_VOTER")) {
+		dev_dbg(chip->dev, "get CHARGE_FV=%d uv\n", chip->taper_entry_fv);
 		goto out;
 	}
 

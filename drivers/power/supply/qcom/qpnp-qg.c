@@ -1218,6 +1218,8 @@ static void process_udata_work(struct work_struct *work)
 	struct qpnp_qg *chip = container_of(work,
 			struct qpnp_qg, udata_work);
 	int rc;
+	int prev_msoc;
+	bool soc_notified = false;
 
 	if (chip->udata.param[QG_CC_SOC].valid)
 		chip->cc_soc = chip->udata.param[QG_CC_SOC].data;
@@ -1251,8 +1253,13 @@ static void process_udata_work(struct work_struct *work)
 			chip->catch_up_soc = chip->udata.param[QG_SOC].data;
 		}
 
+		prev_msoc = chip->msoc;
+		if (chip->force_soc)
+			soc_notified = true;
 		qg_scale_soc(chip, chip->force_soc);
 		chip->force_soc = false;
+		if (chip->msoc != prev_msoc)
+			soc_notified = true;
 
 		/* update parameters to SDAM */
 		chip->sdam_data[SDAM_SOC] = chip->msoc;
@@ -1271,9 +1278,11 @@ static void process_udata_work(struct work_struct *work)
 		chip->esr_last = chip->udata.param[QG_ESR].data;
 
 	if (chip->esr_actual != -EINVAL && chip->udata.param[QG_ESR].valid) {
-		chip->esr_nominal = chip->udata.param[QG_ESR].data;
-		if (chip->qg_psy)
-			power_supply_changed(chip->qg_psy);
+		if (chip->esr_nominal != chip->udata.param[QG_ESR].data) {
+			chip->esr_nominal = chip->udata.param[QG_ESR].data;
+			if (chip->qg_psy && !soc_notified)
+				power_supply_changed(chip->qg_psy);
+		}
 	}
 
 	if (!chip->dt.esr_disable)

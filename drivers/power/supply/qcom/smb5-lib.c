@@ -928,7 +928,7 @@ static bool is_cp_topo_vbatt(struct smb_charger *chg)
 
 	is_vbatt = (pval.intval == POWER_SUPPLY_PL_OUTPUT_VBAT);
 
-	smblib_dbg(chg, PR_WLS, "%s\n", is_vbatt ? "true" : "false");
+	pr_debug("is_cp_topo_vbatt: %s\n", is_vbatt ? "true" : "false");
 
 	return is_vbatt;
 }
@@ -2305,7 +2305,7 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		} else if (usb_online || vbus_now > 4000000) {
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
-			pr_info("vbus_now is %d, report charging\n", vbus_now);
+			pr_debug("vbus_now is %d, report charging\n", vbus_now);
 		} else {
 			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
 		}
@@ -6488,7 +6488,7 @@ static void smblib_six_pin_batt_step_chg_work(struct work_struct *work)
 	if (rc < 0)
 		return;
 
-	pr_err("input_present: %d\n", input_present);
+	pr_debug("input_present: %d\n", input_present);
 	if (input_present == INPUT_NOT_PRESENT) {
 		chg->init_start_vbat_checked = false;
 		chg->trigger_taper_count = 0;
@@ -6530,7 +6530,7 @@ static void smblib_six_pin_batt_step_chg_work(struct work_struct *work)
 		return;
 	}
 	main_charge_type = pval.intval;
-	pr_err("main_charge_type: %d\n", main_charge_type);
+	pr_debug("main_charge_type: %d\n", main_charge_type);
 
 	/*
 	 * Add capacity compare to optimize cool charge  switch to
@@ -6544,7 +6544,7 @@ static void smblib_six_pin_batt_step_chg_work(struct work_struct *work)
 	}
 	capacity = pval.intval;
 	step_soc_th = chg->step_soc_threshold;
-	pr_err("step_soc_threshold: %d\n", step_soc_th);
+	pr_debug("step_soc_threshold: %d\n", step_soc_th);
 
 	rc = smblib_get_prop_batt_health(chg, &pval);
 	if (rc < 0)
@@ -6580,7 +6580,7 @@ static void smblib_six_pin_batt_step_chg_work(struct work_struct *work)
 			&& capacity > step_soc_th) {
 		fcc_ua = get_effective_result(chg->fcc_votable)
 							- TAPER_DECREASE_FCC_UA;
-		pr_err("taper from main charger, reducing FCC to %duA\n",
+		pr_debug("taper from main charger, reducing FCC to %duA\n",
 				fcc_ua);
 
 		if (fcc_ua < MIN_TAPER_FCC_THR_UA)
@@ -6597,7 +6597,7 @@ out:
 	}
 
 	ibat_ua = pval.intval;
-	pr_err("ibat_ua: %d\n", ibat_ua);
+	pr_debug("ibat_ua: %d\n", ibat_ua);
 
 	if (main_charge_type == POWER_SUPPLY_CHARGE_TYPE_TAPER
 			&& (capacity > step_soc_th)

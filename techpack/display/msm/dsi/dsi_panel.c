@@ -784,7 +784,7 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 	/* stash bl so the bl can be reset rightlly when skipped*/
 	panel->mi_cfg.bl_last_level_unsetted = bl_lvl;
 
-	DSI_INFO("backlight type:%d lvl:%d\n", bl->type, bl_lvl);
+	DSI_DEBUG("backlight type:%d lvl:%d\n", bl->type, bl_lvl);
 
 	if (dc_skip_set_backlight(panel, bl_lvl)) {
 		DSI_INFO("skip set backlight bacase dc enable %d, bl %d\n", panel->mi_cfg.dc_enable, bl_lvl);
