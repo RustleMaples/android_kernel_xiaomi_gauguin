@@ -743,7 +743,7 @@ int smblib_set_charge_param(struct smb_charger *chg,
 		return rc;
 	}
 
-	smblib_dbg(chg, PR_OEM, "%s = %d (0x%02x)\n",
+	pr_debug_ratelimited("%s: %s = %d (0x%02x)\n", __func__,
 		   param->name, val_u, val_raw);
 
 	return rc;
@@ -2720,7 +2720,7 @@ int smblib_run_aicl(struct smb_charger *chg, int type)
 	if (stat & USBIN_SUSPEND_STS_BIT)
 		return rc;
 
-	smblib_dbg(chg, PR_MISC, "re-running AICL\n");
+	pr_debug_ratelimited("%s: re-running AICL\n", __func__);
 
 	stat = (type == RERUN_AICL) ? RERUN_AICL_BIT : RESTART_AICL_BIT;
 	rc = smblib_masked_write(chg, AICL_CMD_REG, stat, stat);
@@ -8963,7 +8963,7 @@ static void smblib_icl_change_work(struct work_struct *work)
 
 	power_supply_changed(chg->usb_main_psy);
 
-	smblib_dbg(chg, PR_OEM, "icl_settled=%d\n", settled_ua);
+	pr_debug_ratelimited("%s: icl_settled=%d\n", __func__, settled_ua);
 }
 
 static void smblib_pl_enable_work(struct work_struct *work)

@@ -2689,7 +2689,7 @@ static int qg_charge_full_update(struct qpnp_qg *chip)
 	}
 	chip->recharge_soc = recharge_soc;
 
-	qg_dbg(chip, QG_DEBUG_STATUS, "msoc=%d health=%d charge_full=%d charge_done=%d\n",
+	pr_debug_ratelimited("%s: msoc=%d health=%d charge_full=%d charge_done=%d\n", __func__,
 				chip->msoc, health, chip->charge_full,
 				chip->charge_done);
 	if (chip->charge_done && !chip->charge_full) {
@@ -2973,7 +2973,7 @@ static void qg_status_change_work(struct work_struct *work)
 	else
 		chip->charge_done = prop.intval;
 
-	qg_dbg(chip, QG_DEBUG_STATUS, "charge_status=%d charge_done=%d\n",
+	pr_debug_ratelimited("%s: charge_status=%d charge_done=%d\n", __func__,
 			chip->charge_status, chip->charge_done);
 
 	rc = qg_parallel_status_update(chip);

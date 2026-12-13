@@ -178,6 +178,11 @@ static void update_policy_online(void)
 	/* Re-evaluate policy to trigger adjust notifier for online CPUs */
 	get_online_cpus();
 	for_each_online_cpu(i) {
+		struct cpufreq_policy *policy = cpufreq_cpu_get_raw(i);
+
+		/* The hotplug read lock keeps the policy CPU stable. */
+		if (!policy || policy->cpu != i)
+			continue;
 		pr_debug("Updating policy for CPU%d\n", i);
 		cpufreq_update_policy(i);
 	}
@@ -213,6 +218,11 @@ static void do_input_boost(struct work_struct *work)
 	unsigned int override_ms = atomic_xchg(&kick_boost_ms, 0);
 	unsigned int boost_ms = override_ms ? override_ms : input_boost_ms;
 	struct cpu_sync *i_sync_info;
+	unsigned int mode = active_mode();
+
+	/* Keep a previous boost's expiry live when skipping this request. */
+	if (mode == 1)
+		return;
 
 	cancel_delayed_work_sync(&input_boost_rem);
 	if (sched_boost_active) {
@@ -220,15 +230,8 @@ static void do_input_boost(struct work_struct *work)
 		sched_boost_active = false;
 	}
 
-	switch (active_mode()) {
-	case 1:
-		return;
-	case 3:
+	if (mode == 3)
 		boost_ms = input_boost_ms * 2;
-		break;
-	default:
-		break;
-	}
 
 	/* Set the input_boost_min for all CPUs in the system */
 	pr_debug("Setting input boost min for all CPUs\n");
@@ -258,7 +261,7 @@ static void cpuboost_input_event(struct input_handle *handle,
 {
 	u64 now;
 
-	if (!input_boost_enabled)
+	if (!input_boost_enabled || active_mode() == 1)
 		return;
 
 	now = ktime_to_us(ktime_get());
@@ -276,7 +279,7 @@ void cpu_boost_kick(unsigned int duration_ms)
 {
 	u64 now;
 
-	if (!input_boost_enabled || !cpu_boost_wq)
+	if (!input_boost_enabled || !cpu_boost_wq || active_mode() == 1)
 		return;
 
 	now = ktime_to_us(ktime_get());

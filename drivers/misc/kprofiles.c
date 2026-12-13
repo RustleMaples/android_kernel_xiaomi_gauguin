@@ -26,13 +26,15 @@ module_param(kp_mode, uint, 0664);
 
 unsigned int active_mode(void)
 {
-	if (kp_mode > 3)
+	unsigned int mode = READ_ONCE(kp_mode);
+
+	if (mode > 3)
 		return 2;
 
-	if (auto_kprofiles && !screen_on && kp_mode != 0)
+	if (READ_ONCE(auto_kprofiles) && !READ_ONCE(screen_on) && mode != 0)
 		return 1;
 
-	return kp_mode;
+	return mode;
 }
 EXPORT_SYMBOL(active_mode);
 
@@ -50,11 +52,11 @@ static int kp_drm_notifier_cb(struct notifier_block *nb,
 
 	blank = evdata->data;
 	if (*blank == MI_DRM_BLANK_UNBLANK)
-		screen_on = true;
+		WRITE_ONCE(screen_on, true);
 	else if (*blank == MI_DRM_BLANK_POWERDOWN ||
 		 *blank == MI_DRM_BLANK_LP1 ||
 		 *blank == MI_DRM_BLANK_LP2)
-		screen_on = false;
+		WRITE_ONCE(screen_on, false);
 
 	return NOTIFY_OK;
 }
