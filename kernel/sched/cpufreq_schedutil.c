@@ -464,11 +464,14 @@ static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
 {
 	struct rq *rq = cpu_rq(sg_cpu->cpu);
 	unsigned long max = arch_scale_cpu_capacity(NULL, sg_cpu->cpu);
+	unsigned long util;
 
 	sg_cpu->max = max;
 	sg_cpu->bw_dl = cpu_bw_dl(rq);
 
-	return stune_util(sg_cpu->cpu, 0, &sg_cpu->walt_load);
+	util = stune_util(sg_cpu->cpu, 0, &sg_cpu->walt_load);
+	util = uclamp_rq_util_with(rq, util, NULL);
+	return min(max, util);
 }
 #else
 static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
@@ -546,8 +549,13 @@ static void sugov_iowait_boost(struct sugov_cpu *sg_cpu, u64 time,
 
 	/* Double the boost at each request */
 	if (sg_cpu->iowait_boost) {
+		unsigned int mode = active_mode();
+		unsigned int max_boost = (mode == 3) ? SCHED_CAPACITY_SCALE :
+			(mode == 1) ? (SCHED_CAPACITY_SCALE >> 2) :
+			(SCHED_CAPACITY_SCALE >> 1);
+
 		sg_cpu->iowait_boost =
-			min_t(unsigned int, sg_cpu->iowait_boost << 1, SCHED_CAPACITY_SCALE);
+			min_t(unsigned int, sg_cpu->iowait_boost << 1, max_boost);
 		return;
 	}
 
@@ -650,8 +658,12 @@ static void sugov_walt_adjust(struct sugov_cpu *sg_cpu, unsigned long *util,
 	if (is_hiload && !is_migration)
 		*util = max(*util, sg_policy->hispeed_util);
 
-	if (is_hiload && nl >= mult_frac(cpu_util, NL_RATIO, 100))
-		*util = *max;
+	if (is_hiload && nl >= mult_frac(cpu_util, NL_RATIO, 100)) {
+		if (active_mode() == 3)
+			*util = *max;
+		else
+			*util = max(*util, sg_policy->hispeed_util);
+	}
 
 	if (sg_policy->tunables->pl) {
 		if (conservative_pl())
@@ -792,6 +804,7 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 		j_util = j_sg_cpu->util;
 		j_max = j_sg_cpu->max;
 		j_util = sugov_iowait_apply(j_sg_cpu, time, j_util, j_max);
+		j_util = min(j_max, uclamp_rq_util_with(cpu_rq(j), j_util, NULL));
 
 		if (j_util * max >= j_max * util) {
 			util = j_util;

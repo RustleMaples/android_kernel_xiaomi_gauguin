@@ -8,3 +8,15 @@ dontaudit system_server vendor_sysfs_devfreq file read
 dontaudit system_app vendor_sysfs_kgsl_gpuclk file read
 dontaudit system_app vendor_sysfs_kgsl file read
 dontaudit platform_app_36 migt_file dir search
+allow system_suspend sysfs file { getattr open read }
+dontaudit system_server default_android_service service_manager find
+dontaudit untrusted_app_34 vendor_hal_perf_hwservice hwservice_manager find
+dontaudit untrusted_app_34 default_android_service service_manager find
+dontaudit untrusted_app_34 cache_file lnk_file read
+dontaudit hypsys_ssi_default cache_file lnk_file read
+dontaudit platform_app hal_micharge_hwservice hwservice_manager find
+dontaudit platform_app_36 vendor_frc_prop file { getattr map open read }
+dontaudit mediaserver default_android_service service_manager find
+dontaudit mediaserver vendor_mm_mi_prop file { getattr map open read }
+dontaudit mediaserver vendor_perf_service service_manager find
+dontaudit system_server vendor_sysfs_usb_supply file { getattr open read }
