@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Companion boot tuning for gauguin 4.19.325-bakasu (v1.5)
+# Companion boot tuning for gauguin 4.19.325-bakasu (v1.6)
 
 for i in $(seq 1 30); do
   [ "$(getprop sys.boot_completed)" = "1" ] && break
@@ -28,9 +28,10 @@ if [ -d /sys/module/adreno_idler/parameters ]; then
 fi
 
 # 3. CPUset, Uclamp, Schedutil & Input Boost
-# Fix ROM post_boot lock restricting top-app strictly to big cores 6-7 & move kswapd off big cores
+# Fix ROM post_boot lock restricting top-app strictly to big cores 6-7 & move kswapd/bg off big cores
 echo 0-7 > /dev/cpuset/top-app/cpus 2>/dev/null || true
 echo 0-5 > /dev/cpuset/kswapd/cpus 2>/dev/null || true
+[ -e /dev/cpuset/background/cpus ] && echo 0-3 > /dev/cpuset/background/cpus 2>/dev/null || true
 
 # Uclamp per-cgroup tuning (Linux 4.19 expects 0..100 percentage or max)
 echo 10 > /dev/cpuctl/top-app/cpu.uclamp.min 2>/dev/null || true
@@ -52,31 +53,31 @@ for grp in foreground_window rt; do
 done
 
 echo 0 > /dev/cpuctl/background/cpu.uclamp.min 2>/dev/null || true
-echo 50 > /dev/cpuctl/background/cpu.uclamp.max 2>/dev/null || true
+echo 40 > /dev/cpuctl/background/cpu.uclamp.max 2>/dev/null || true
 echo 0 > /dev/cpuctl/system-background/cpu.uclamp.min 2>/dev/null || true
-echo 60 > /dev/cpuctl/system-background/cpu.uclamp.max 2>/dev/null || true
+echo 50 > /dev/cpuctl/system-background/cpu.uclamp.max 2>/dev/null || true
 
 # Schedutil (A55 little + A77 big)
-echo 1000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
-echo 15000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
+echo 2000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
+echo 10000 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
 echo 85 > /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 2>/dev/null || true
-echo 1000 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
-echo 10000 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
-echo 80 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/hispeed_load 2>/dev/null || true
+echo 1500 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 2>/dev/null || true
+echo 8000 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 2>/dev/null || true
+echo 85 > /sys/devices/system/cpu/cpu6/cpufreq/schedutil/hispeed_load 2>/dev/null || true
 
 # Input boost (explicitly set all 8 CPUs so unspecified cores are cleared)
 echo "0:1248000 1:0 2:0 3:0 4:0 5:0 6:1401600 7:0" > /sys/devices/system/cpu/cpu_boost/input_boost_freq 2>/dev/null || true
 echo 80 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null || true
 
-# 4. ZRAM: standalone setup (lz4, 6GB disksize, 1536MiB physical mem_limit)
+# 4. ZRAM: standalone setup (zstd L1, 6GB disksize, mem_limit=0 to prevent write-error livelock)
 ZRAM_SIZE=6442450944
-ZRAM_LIMIT=1610612736
+ZRAM_LIMIT=0
 if [ -e /sys/block/zram0/comp_algorithm ]; then
   CUR_ALG=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null)
   CUR_SIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
   NEED_SETUP=0
   grep -q "^/dev/block/zram0 " /proc/swaps 2>/dev/null || NEED_SETUP=1
-  case "$CUR_ALG" in *"[lz4]"*) ;; *) NEED_SETUP=1 ;; esac
+  case "$CUR_ALG" in *"[zstd]"*) ;; *) NEED_SETUP=1 ;; esac
   [ "$CUR_SIZE" = "$ZRAM_SIZE" ] || NEED_SETUP=1
 
   if [ "$NEED_SETUP" -eq 1 ]; then
@@ -86,7 +87,7 @@ if [ -e /sys/block/zram0/comp_algorithm ]; then
     fi
     if [ "$DO_SETUP" -eq 1 ]; then
       echo 1 > /sys/block/zram0/reset 2>/dev/null || true
-      echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+      echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
       echo "$ZRAM_SIZE" > /sys/block/zram0/disksize 2>/dev/null || true
       mkswap /dev/block/zram0 >/dev/null 2>&1 || true
       swapon -p 32758 /dev/block/zram0 2>/dev/null || swapon /dev/block/zram0 2>/dev/null || true
@@ -97,14 +98,17 @@ if [ -e /sys/block/zram0/mem_limit ]; then
   echo "$ZRAM_LIMIT" > /sys/block/zram0/mem_limit 2>/dev/null || true
 fi
 
-# 5. 6GB VM tuning (Linux 5.8 swappiness 0..200 + ZRAM page-cluster=0)
-echo 80 > /proc/sys/vm/swappiness 2>/dev/null || true
+# 5. 6GB VM tuning (zstd L1 6GB ZRAM + UFS wear & standby optimization)
+echo 110 > /proc/sys/vm/swappiness 2>/dev/null || true
 echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
 echo 16384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
-echo 8192 > /proc/sys/vm/extra_free_kbytes 2>/dev/null || true
-echo 40 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true
-echo 100 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
+echo 12288 > /proc/sys/vm/extra_free_kbytes 2>/dev/null || true
+echo 60 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true
+echo 80 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
 echo 2 > /proc/sys/vm/kswapd_threads 2>/dev/null || true
+echo 1000 > /proc/sys/vm/dirty_writeback_centisecs 2>/dev/null || true
+echo 3000 > /proc/sys/vm/dirty_expire_centisecs 2>/dev/null || true
+echo 10 > /proc/sys/vm/stat_interval 2>/dev/null || true
 
 # 6. Storage I/O: curb 512KB dm-* read-ahead cache thrashing & stats overhead
 for b in /sys/block/sda /sys/block/sde /sys/block/dm-*; do

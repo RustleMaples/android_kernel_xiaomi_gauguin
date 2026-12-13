@@ -5,7 +5,7 @@ ADDON_SRC=""
 [ -z "$ADDON_SRC" ] && [ -d "./addon" ] && ADDON_SRC="./addon"
 if [ -d /data/adb/modules ] && [ -n "$ADDON_SRC" ]; then
   ui_print " "
-  ui_print "- Installing Gauguin HyperOS4 Kernel Addon v1.5..."
+  ui_print "- Installing Gauguin HyperOS4 Kernel Addon v1.6..."
   MOD_DST="/data/adb/modules/gauguin_hyperos4_kernel_addon"
   rm -rf "$MOD_DST"
   mkdir -p "$MOD_DST"
