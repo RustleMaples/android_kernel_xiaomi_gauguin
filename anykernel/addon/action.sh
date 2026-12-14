@@ -19,7 +19,7 @@ echo "$NEXT" > "$KP_NODE"
 echo "$NEXT" > "$KP_CONF"
 
 echo "========================================"
-echo " Gauguin HyperOS4 Kernel Addon v1.7"
+echo " Gauguin HyperOS4 Kernel Addon v1.8"
 echo "========================================"
 echo " Kprofiles Mode : $LABEL"
 echo " Auto Screen-Off: $(cat /sys/module/kprofiles/parameters/auto_kprofiles 2>/dev/null)"

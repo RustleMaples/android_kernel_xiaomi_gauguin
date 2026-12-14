@@ -409,6 +409,10 @@ struct usbpd {
 	int			requested_current;	/* mA */
 	bool			pd_connected;
 	bool			in_explicit_contract;
+	bool			last_uevent_explicit;
+	int			last_uevent_selected_pdo;
+	u32			last_uevent_rdo;
+	bool			last_uevent_alt_mode;
 	bool			peer_usb_comm;
 	bool			peer_pr_swap;
 	bool			peer_dr_swap;
@@ -2663,6 +2667,7 @@ static void enter_state_hard_reset(struct usbpd *pd)
 
 	pd_send_hard_reset(pd);
 	pd->in_explicit_contract = false;
+	pd->last_uevent_explicit = false;
 	pd->rdo = 0;
 	rx_msg_cleanup(pd);
 	reset_vdm_state(pd);
@@ -2995,6 +3000,8 @@ static void handle_state_snk_transition_sink(struct usbpd *pd,
 
 static void enter_state_snk_ready(struct usbpd *pd)
 {
+	bool alt = (pd->vdm_state == MODE_ENTERED);
+
 	pd->in_explicit_contract = true;
 
 	if (pd->vdm_tx)
@@ -3004,7 +3011,16 @@ static void enter_state_snk_ready(struct usbpd *pd)
 				USBPD_SVDM_DISCOVER_IDENTITY,
 				SVDM_CMD_TYPE_INITIATOR, 0, NULL, 0);
 
-	kobject_uevent(&pd->dev.kobj, KOBJ_CHANGE);
+	if (!pd->last_uevent_explicit ||
+	    pd->selected_pdo != pd->last_uevent_selected_pdo ||
+	    pd->rdo != pd->last_uevent_rdo ||
+	    alt != pd->last_uevent_alt_mode) {
+		pd->last_uevent_explicit = true;
+		pd->last_uevent_selected_pdo = pd->selected_pdo;
+		pd->last_uevent_rdo = pd->rdo;
+		pd->last_uevent_alt_mode = alt;
+		kobject_uevent(&pd->dev.kobj, KOBJ_CHANGE);
+	}
 	complete(&pd->is_ready);
 	typec_set_pwr_opmode(pd->typec_port, TYPEC_PWR_MODE_PD);
 }
@@ -3353,6 +3369,7 @@ static void enter_state_prs_snk_src_transition_to_off(struct usbpd *pd)
 			POWER_SUPPLY_PROP_PD_CURRENT_MAX, &val);
 
 	pd->in_explicit_contract = false;
+	pd->last_uevent_explicit = false;
 
 	/*
 	 * need to update PR bit in message header so that
@@ -3415,6 +3432,7 @@ static void enter_state_prs_src_snk_transition_to_off(struct usbpd *pd)
 	power_supply_set_property(pd->usb_psy,
 			POWER_SUPPLY_PROP_PR_SWAP, &val);
 	pd->in_explicit_contract = false;
+	pd->last_uevent_explicit = false;
 
 	/* lock in current mode */
 	set_power_role(pd, pd->current_pr);
@@ -3606,6 +3624,7 @@ static void handle_disconnect(struct usbpd *pd)
 	pd->in_pr_swap = false;
 	pd->pd_connected = false;
 	pd->in_explicit_contract = false;
+	pd->last_uevent_explicit = false;
 	pd->hard_reset_recvd = false;
 	pd->caps_count = 0;
 	pd->hard_reset_count = 0;
@@ -3701,6 +3720,7 @@ static void handle_hard_reset(struct usbpd *pd)
 			POWER_SUPPLY_PROP_PR_SWAP, &val);
 
 	pd->in_explicit_contract = false;
+	pd->last_uevent_explicit = false;
 	pd->selected_pdo = pd->requested_pdo = 0;
 	pd->rdo = 0;
 	rx_msg_cleanup(pd);

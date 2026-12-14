@@ -13,3 +13,15 @@ fi
 if [ -e /dev/metis ]; then
   chmod 0666 /dev/metis 2>/dev/null || true
 fi
+
+# Allow system_server to read/write KProfiles parameters cleanly
+if [ -e /sys/module/kprofiles/parameters/kp_mode ]; then
+  chcon u:object_r:sysfs_power:s0 /sys/module/kprofiles/parameters/kp_mode 2>/dev/null || true
+  chown root:system /sys/module/kprofiles/parameters/kp_mode 2>/dev/null || true
+  chmod 0660 /sys/module/kprofiles/parameters/kp_mode 2>/dev/null || true
+fi
+if [ -e /sys/module/kprofiles/parameters/auto_kprofiles ]; then
+  chcon u:object_r:sysfs_power:s0 /sys/module/kprofiles/parameters/auto_kprofiles 2>/dev/null || true
+  chown root:system /sys/module/kprofiles/parameters/auto_kprofiles 2>/dev/null || true
+  chmod 0660 /sys/module/kprofiles/parameters/auto_kprofiles 2>/dev/null || true
+fi

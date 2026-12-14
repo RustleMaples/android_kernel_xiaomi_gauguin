@@ -1,6 +1,6 @@
 id=gauguin_hyperos4_kernel_addon
 name=Gauguin HyperOS4 Kernel Addon
-version=v1.7
-versionCode=170
+version=v1.8
+versionCode=180
 author=RustleMaples
-description=Companion module for HyperOS-BakaSU v2.0 (v1.7): WALT uclamp + non-perf fmax fix, 300MHz idle floor, zstd L1 ZRAM 6GB (mem_limit=0, swappiness=80, wm=35, 1 kswapd), extm=0, Adreno Idler 15/6000, SELinux suspend & audit_lost fix, real mi_metis 4.0 & Kprofiles switcher.
+description=Companion module for HyperOS-BakaSU v2.0 (v1.8): PD/CP uevent dedup, Adreno Idler 5/5000/25, VM wm=75/extra_free=16384 anti-direct-reclaim, RTG/touch/display smoothness boost, auto_kprofiles sysfs DAC/SELinux & sysfs_rtc allow.

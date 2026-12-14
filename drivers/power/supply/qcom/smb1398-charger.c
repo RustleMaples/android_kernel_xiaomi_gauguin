@@ -1519,6 +1519,7 @@ static irqreturn_t default_irq_handler(int irq, void *data)
 	struct smb1398_chip *chip = data;
 	int rc, i;
 	bool switcher_en = chip->switcher_en;
+	int prev_irq = chip->div2_irq_status;
 
 	for (i = 0; i < NUM_IRQS; i++) {
 		if (irq == chip->irqs[i]) {
@@ -1536,7 +1537,9 @@ static irqreturn_t default_irq_handler(int irq, void *data)
 		if (chip->fcc_votable)
 			rerun_election(chip->fcc_votable);
 out:
-	if (chip->div2_cp_master_psy)
+	if (chip->div2_cp_master_psy &&
+	    (chip->switcher_en != switcher_en ||
+	     chip->div2_irq_status != prev_irq))
 		power_supply_changed(chip->div2_cp_master_psy);
 	return IRQ_HANDLED;
 }
